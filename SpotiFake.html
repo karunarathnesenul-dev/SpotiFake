@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpotiFake - Personal Music Player</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#5D5CDE',
+                        dark: '#181818'
+                    },
+                    animation: {
+                        'spin-slow': 'spin 20s linear infinite',
+                        'pulse-subtle': 'pulse 2s ease-in-out infinite',
+                        'bounce-subtle': 'bounce 1s ease-in-out infinite'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .dark .gradient-bg {
+            background: linear-gradient(135deg, #2D1B69 0%, #11998e 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .dark .glass-effect {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, #5D5CDE 0%, #764ba2 100%);
+        }
+        
+        .waveform {
+            background: repeating-linear-gradient(
+                90deg,
+                rgba(93, 92, 222, 0.3),
+                rgba(93, 92, 222, 0.3) 2px,
+                transparent 2px,
+                transparent 6px
+            );
+        }
+        
+        .album-art-glow {
+            box-shadow: 0 20px 40px rgba(93, 92, 222, 0.3);
+        }
+        
+        .dark .album-art-glow {
+            box-shadow: 0 20px 40px rgba(93, 92, 222, 0.5);
+        }
+        
+        .control-btn {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .control-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .playlist-item {
+            transition: all 0.2s ease;
+        }
+        
+        .playlist-item:hover {
+            background: rgba(93, 92, 222, 0.1);
+            transform: translateX(4px);
+        }
+        
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-track {
+            background: rgba(255, 255, 255, 0.2);
+            height: 4px;
+            border-radius: 2px;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #5D5CDE;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            background: rgba(255, 255, 255, 0.2);
+            height: 4px;
+            border-radius: 2px;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            background: #5D5CDE;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg text-white">
+    <!-- Dark mode detection -->
+    <script>
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+    </script>
+
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-white to-purple-200 bg-clip-text text-transparent">
+                🎵 SpotiFake
+            </h1>
+            <p class="text-lg opacity-80">Your personal music sanctuary</p>
+        </div>
+
+        <!-- Main Player Container -->
+        <div class="grid lg:grid-cols-3 gap-8">
+            <!-- Left Column - Current Song & Controls -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Album Art & Song Info -->
+                <div class="glass-effect rounded-3xl p-8">
+                    <div class="flex flex-col md:flex-row items-center space-y-6 md:space-y-0 md:space-x-8">
+                        <!-- Album Art -->
+                        <div class="relative">
+                            <div id="albumArt" class="w-48 h-48 md:w-56 md:h-56 bg-gradient-to-br from-purple-400 to-pink-400 rounded-2xl flex items-center justify-center album-art-glow transition-all duration-500">
+                                <div class="text-6xl opacity-60">🎵</div>
+                            </div>
+                            <div id="playingIndicator" class="absolute -bottom-2 -right-2 w-8 h-8 bg-primary rounded-full flex items-center justify-center opacity-0 transition-opacity duration-300">
+                                <div class="w-3 h-3 bg-white rounded-full animate-pulse-subtle"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Song Info -->
+                        <div class="flex-1 text-center md:text-left">
+                            <h2 id="songTitle" class="text-2xl md:text-3xl font-bold mb-2">Select a song</h2>
+                            <p id="songArtist" class="text-lg opacity-70 mb-4">Unknown Artist</p>
+                            <div id="songDuration" class="text-sm opacity-60">-- / --</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="glass-effect rounded-2xl p-6">
+                    <div class="relative mb-4">
+                        <div class="w-full h-2 bg-white bg-opacity-20 rounded-full overflow-hidden">
+                            <div id="progressBar" class="h-full progress-bar w-0 transition-all duration-300 rounded-full"></div>
+                        </div>
+                        <input type="range" id="seekBar" min="0" max="100" value="0" class="absolute top-0 w-full h-2 opacity-0 cursor-pointer">
+                    </div>
+                    
+                    <!-- Time Display -->
+                    <div class="flex justify-between text-sm opacity-70">
+                        <span id="currentTime">0:00</span>
+                        <span id="totalTime">0:00</span>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="glass-effect rounded-2xl p-6">
+                    <div class="flex items-center justify-center space-x-6">
+                        <!-- Shuffle -->
+                        <button id="shuffleBtn" class="control-btn p-3 rounded-full bg-white bg-opacity-10 hover:bg-opacity-20">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/>
+                            </svg>
+                        </button>
+                        
+                        <!-- Previous -->
+                        <button id="prevBtn" class="control-btn p-4 rounded-full bg-white bg-opacity-10 hover:bg-opacity-20">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                            </svg>
+                        </button>
+                        
+                        <!-- Play/Pause -->
+                        <button id="playPauseBtn" class="control-btn p-6 rounded-full bg-primary hover:bg-purple-600 shadow-lg hover:shadow-xl">
+                            <svg id="playIcon" class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="m7 4 10 8L7 20V4z"/>
+                            </svg>
+                            <svg id="pauseIcon" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                            </svg>
+                        </button>
+                        
+                        <!-- Next -->
+                        <button id="nextBtn" class="control-btn p-4 rounded-full bg-white bg-opacity-10 hover:bg-opacity-20">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+                            </svg>
+                        </button>
+                        
+                        <!-- Repeat -->
+                        <button id="repeatBtn" class="control-btn p-3 rounded-full bg-white bg-opacity-10 hover:bg-opacity-20">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <!-- Volume Control -->
+                    <div class="flex items-center space-x-4 mt-6">
+                        <svg class="w-5 h-5 opacity-70" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                        </svg>
+                        <input type="range" id="volumeSlider" min="0" max="100" value="70" class="flex-1">
+                        <span id="volumeDisplay" class="text-sm opacity-70 w-8">70%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column - Playlist -->
+            <div class="glass-effect rounded-3xl p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-xl font-semibold">Playlist</h3>
+                    <span id="playlistCount" class="text-sm opacity-70">0 songs</span>
+                </div>
+                
+                <!-- Upload Area -->
+                <div id="uploadArea" class="border-2 border-dashed border-white border-opacity-30 rounded-2xl p-8 text-center mb-6 transition-all duration-300 hover:border-primary hover:bg-white hover:bg-opacity-5">
+                    <div class="text-4xl mb-4 opacity-60">📁</div>
+                    <p class="mb-2">Drop music files or folders here</p>
+                    <div class="flex flex-col sm:flex-row gap-3 mt-4">
+                        <button id="selectFilesBtn" class="flex-1 px-4 py-2 bg-primary bg-opacity-20 hover:bg-opacity-30 rounded-lg text-sm transition-colors">
+                            📄 Select Files
+                        </button>
+                        <button id="selectFolderBtn" class="flex-1 px-4 py-2 bg-primary bg-opacity-20 hover:bg-opacity-30 rounded-lg text-sm transition-colors">
+                            📂 Select Folder
+                        </button>
+                    </div>
+                    <input type="file" id="fileInput" multiple accept="audio/*" class="hidden">
+                    <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden">
+                </div>
+                
+                <!-- Playlist -->
+                <div id="playlist" class="space-y-2 max-h-96 overflow-y-auto">
+                    <div class="text-center opacity-50 py-8">
+                        <div class="text-3xl mb-2">🎶</div>
+                        <p>Your playlist is empty</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Element -->
+    <audio id="audioPlayer" preload="metadata"></audio>
+
+    <script>
+        class MusicPlayer {
+            constructor() {
+                this.audio = document.getElementById('audioPlayer');
+                this.playlist = [];
+                this.currentIndex = 0;
+                this.isPlaying = false;
+                this.isShuffle = false;
+                this.isRepeat = false;
+                
+                this.initializeElements();
+                this.setupEventListeners();
+                this.updateVolumeDisplay();
+            }
+            
+            initializeElements() {
+                this.playPauseBtn = document.getElementById('playPauseBtn');
+                this.playIcon = document.getElementById('playIcon');
+                this.pauseIcon = document.getElementById('pauseIcon');
+                this.prevBtn = document.getElementById('prevBtn');
+                this.nextBtn = document.getElementById('nextBtn');
+                this.shuffleBtn = document.getElementById('shuffleBtn');
+                this.repeatBtn = document.getElementById('repeatBtn');
+                this.seekBar = document.getElementById('seekBar');
+                this.progressBar = document.getElementById('progressBar');
+                this.volumeSlider = document.getElementById('volumeSlider');
+                this.volumeDisplay = document.getElementById('volumeDisplay');
+                this.currentTime = document.getElementById('currentTime');
+                this.totalTime = document.getElementById('totalTime');
+                this.songTitle = document.getElementById('songTitle');
+                this.songArtist = document.getElementById('songArtist');
+                this.songDuration = document.getElementById('songDuration');
+                this.albumArt = document.getElementById('albumArt');
+                this.playingIndicator = document.getElementById('playingIndicator');
+                this.playlistElement = document.getElementById('playlist');
+                this.playlistCount = document.getElementById('playlistCount');
+                this.uploadArea = document.getElementById('uploadArea');
+                this.fileInput = document.getElementById('fileInput');
+                this.folderInput = document.getElementById('folderInput');
+                this.selectFilesBtn = document.getElementById('selectFilesBtn');
+                this.selectFolderBtn = document.getElementById('selectFolderBtn');
+            }
+            
+            setupEventListeners() {
+                // Audio events
+                this.audio.addEventListener('loadedmetadata', () => this.updateSongInfo());
+                this.audio.addEventListener('timeupdate', () => this.updateProgress());
+                this.audio.addEventListener('ended', () => this.playNext());
+                
+                // Control events
+                this.playPauseBtn.addEventListener('click', () => this.togglePlayPause());
+                this.prevBtn.addEventListener('click', () => this.playPrevious());
+                this.nextBtn.addEventListener('click', () => this.playNext());
+                this.shuffleBtn.addEventListener('click', () => this.toggleShuffle());
+                this.repeatBtn.addEventListener('click', () => this.toggleRepeat());
+                
+                // Seek bar
+                this.seekBar.addEventListener('input', (e) => this.seek(e.target.value));
+                
+                // Volume
+                this.volumeSlider.addEventListener('input', (e) => this.setVolume(e.target.value));
+                
+                // File upload
+                this.selectFilesBtn.addEventListener('click', () => this.fileInput.click());
+                this.selectFolderBtn.addEventListener('click', () => this.folderInput.click());
+                this.uploadArea.addEventListener('dragover', (e) => this.handleDragOver(e));
+                this.uploadArea.addEventListener('drop', (e) => this.handleDrop(e));
+                this.fileInput.addEventListener('change', (e) => this.handleFileSelect(e));
+                this.folderInput.addEventListener('change', (e) => this.handleFolderSelect(e));
+            }
+            
+            handleDragOver(e) {
+                e.preventDefault();
+                this.uploadArea.classList.add('border-primary', 'bg-white', 'bg-opacity-10');
+            }
+            
+            handleDrop(e) {
+                e.preventDefault();
+                this.uploadArea.classList.remove('border-primary', 'bg-white', 'bg-opacity-10');
+                const files = Array.from(e.dataTransfer.files);
+                this.addFiles(files);
+            }
+            
+            handleFileSelect(e) {
+                const files = Array.from(e.target.files);
+                this.addFiles(files);
+            }
+            
+            handleFolderSelect(e) {
+                const files = Array.from(e.target.files);
+                this.showLoadingMessage(files.length);
+                this.addFiles(files);
+            }
+            
+            showLoadingMessage(count) {
+                this.playlistElement.innerHTML = `
+                    <div class="text-center opacity-70 py-8">
+                        <div class="text-3xl mb-2 animate-bounce">🎵</div>
+                        <p>Loading ${count} files from folder...</p>
+                        <div class="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mt-4"></div>
+                    </div>
+                `;
+            }
+            
+            addFiles(files) {
+                const audioFiles = files.filter(file => file.type.startsWith('audio/'));
+                
+                // Sort files by their full path to maintain folder order
+                audioFiles.sort((a, b) => {
+                    const pathA = a.webkitRelativePath || a.name;
+                    const pathB = b.webkitRelativePath || b.name;
+                    return pathA.localeCompare(pathB, undefined, { 
+                        numeric: true, 
+                        sensitivity: 'base' 
+                    });
+                });
+                
+                audioFiles.forEach(file => {
+                    // Extract folder structure for better organization
+                    const relativePath = file.webkitRelativePath || file.name;
+                    const pathParts = relativePath.split('/');
+                    const fileName = pathParts[pathParts.length - 1];
+                    const folderName = pathParts.length > 1 ? pathParts[pathParts.length - 2] : 'Unknown Album';
+                    
+                    const song = {
+                        file: file,
+                        url: URL.createObjectURL(file),
+                        title: fileName.replace(/\.[^/.]+$/, ""),
+                        artist: folderName === fileName.replace(/\.[^/.]+$/, "") ? 'Unknown Artist' : folderName,
+                        duration: 0,
+                        path: relativePath
+                    };
+                    this.playlist.push(song);
+                });
+                
+                this.updatePlaylistDisplay();
+                
+                // If this is the first song added, load it
+                if (this.playlist.length === audioFiles.length) {
+                    this.loadSong(0);
+                }
+            }
+            
+            updatePlaylistDisplay() {
+                this.playlistCount.textContent = `${this.playlist.length} songs`;
+                
+                if (this.playlist.length === 0) {
+                    this.playlistElement.innerHTML = `
+                        <div class="text-center opacity-50 py-8">
+                            <div class="text-3xl mb-2">🎶</div>
+                            <p>Your playlist is empty</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                this.playlistElement.innerHTML = this.playlist.map((song, index) => `
+                    <div class="playlist-item p-4 rounded-xl cursor-pointer ${index === this.currentIndex ? 'bg-primary bg-opacity-20' : ''}" onclick="player.loadSong(${index})">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-8 h-8 bg-primary bg-opacity-30 rounded-lg flex items-center justify-center text-xs font-medium">
+                                ${index === this.currentIndex && this.isPlaying ? '▶️' : index + 1}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="font-medium truncate">${song.title}</div>
+                                <div class="text-sm opacity-70 truncate">${song.artist}</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            loadSong(index) {
+                if (index < 0 || index >= this.playlist.length) return;
+                
+                this.currentIndex = index;
+                const song = this.playlist[index];
+                
+                this.audio.src = song.url;
+                this.songTitle.textContent = song.title;
+                this.songArtist.textContent = song.artist;
+                
+                this.updatePlaylistDisplay();
+            }
+            
+            togglePlayPause() {
+                if (this.playlist.length === 0) return;
+                
+                if (this.isPlaying) {
+                    this.pause();
+                } else {
+                    this.play();
+                }
+            }
+            
+            play() {
+                this.audio.play();
+                this.isPlaying = true;
+                this.playIcon.classList.add('hidden');
+                this.pauseIcon.classList.remove('hidden');
+                this.playingIndicator.classList.remove('opacity-0');
+                this.albumArt.classList.add('animate-spin-slow');
+            }
+            
+            pause() {
+                this.audio.pause();
+                this.isPlaying = false;
+                this.playIcon.classList.remove('hidden');
+                this.pauseIcon.classList.add('hidden');
+                this.playingIndicator.classList.add('opacity-0');
+                this.albumArt.classList.remove('animate-spin-slow');
+            }
+            
+            playPrevious() {
+                if (this.isShuffle) {
+                    this.currentIndex = Math.floor(Math.random() * this.playlist.length);
+                } else {
+                    this.currentIndex = this.currentIndex > 0 ? this.currentIndex - 1 : this.playlist.length - 1;
+                }
+                this.loadSong(this.currentIndex);
+                if (this.isPlaying) this.play();
+            }
+            
+            playNext() {
+                if (this.isRepeat && this.playlist.length > 0) {
+                    this.audio.currentTime = 0;
+                    this.play();
+                    return;
+                }
+                
+                if (this.isShuffle) {
+                    this.currentIndex = Math.floor(Math.random() * this.playlist.length);
+                } else {
+                    this.currentIndex = (this.currentIndex + 1) % this.playlist.length;
+                }
+                this.loadSong(this.currentIndex);
+                if (this.isPlaying) this.play();
+            }
+            
+            toggleShuffle() {
+                this.isShuffle = !this.isShuffle;
+                this.shuffleBtn.classList.toggle('bg-primary', this.isShuffle);
+                this.shuffleBtn.classList.toggle('bg-white', this.isShuffle);
+                this.shuffleBtn.classList.toggle('bg-opacity-10', !this.isShuffle);
+                this.shuffleBtn.classList.toggle('bg-opacity-20', this.isShuffle);
+            }
+            
+            toggleRepeat() {
+                this.isRepeat = !this.isRepeat;
+                this.repeatBtn.classList.toggle('bg-primary', this.isRepeat);
+                this.repeatBtn.classList.toggle('bg-white', this.isRepeat);
+                this.repeatBtn.classList.toggle('bg-opacity-10', !this.isRepeat);
+                this.repeatBtn.classList.toggle('bg-opacity-20', this.isRepeat);
+            }
+            
+            seek(percentage) {
+                const time = (percentage / 100) * this.audio.duration;
+                this.audio.currentTime = time;
+            }
+            
+            setVolume(value) {
+                this.audio.volume = value / 100;
+                this.updateVolumeDisplay();
+            }
+            
+            updateVolumeDisplay() {
+                const volume = Math.round(this.audio.volume * 100);
+                this.volumeDisplay.textContent = `${volume}%`;
+            }
+            
+            updateProgress() {
+                const progress = (this.audio.currentTime / this.audio.duration) * 100;
+                this.progressBar.style.width = `${progress}%`;
+                this.seekBar.value = progress;
+                
+                this.currentTime.textContent = this.formatTime(this.audio.currentTime);
+                this.totalTime.textContent = this.formatTime(this.audio.duration);
+            }
+            
+            updateSongInfo() {
+                this.totalTime.textContent = this.formatTime(this.audio.duration);
+                this.songDuration.textContent = `${this.formatTime(this.audio.currentTime)} / ${this.formatTime(this.audio.duration)}`;
+            }
+            
+            formatTime(seconds) {
+                if (isNaN(seconds)) return '0:00';
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${mins}:${secs.toString().padStart(2, '0')}`;
+            }
+        }
+        
+        // Initialize the music player
+        const player = new MusicPlayer();
+    </script>
+</body>
+</html>
